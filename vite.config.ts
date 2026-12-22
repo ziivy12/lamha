@@ -31,5 +31,6 @@ export default defineConfig({
   build: { target: 'es2022', chunkSizeWarningLimit: 700 },
   worker: { format: 'es' },
   plugins: [offline()],
-  test: { include: ['tests/*.test.ts'] },
+  // Some tests render and photograph whole pages.
+  test: { include: ['tests/*.test.ts'], testTimeout: 30_000 },
 });
