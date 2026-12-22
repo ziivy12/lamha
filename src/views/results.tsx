@@ -182,19 +182,20 @@ function exportXlsx(e: Exam, results: Result[]) {
   const wr = e.writtenMax > 0;
   const done = new Set(results.map((r) => r.student));
 
+  // The marks column is named after the test, so that gradebook tools can match it.
   const first: Sheet = {
     name: tr('الدرجات', 'Marks'),
     rtl,
     freeze: 1,
-    widths: [6, 38, 12, ...opt(multi, 10), 14, ...opt(wr, 12), 12, 10],
+    widths: [6, 38, 24, ...opt(multi, 10), ...opt(wr, 14), ...opt(wr, 12), 12, 10],
     rows: [
-      head(tr('م', 'No.'), tr('اسم الطالب', 'Student name'), tr(`الدرجة (${num(st.scores[0]?.score.max ?? 0, 2)})`, `Mark (${num(st.scores[0]?.score.max ?? 0, 2)})`), multi && tr('النموذج', 'Form'), tr('الموضوعي', 'Choice'), wr && tr('المقالي', 'Written'), tr('النسبة', 'Percent'), tr('التقدير', 'Grade')),
+      head(tr('م', 'No.'), tr('اسم الطالب', 'Student name'), `${e.title.trim() || tr('الدرجة', 'Mark')} (${num(st.scores[0]?.score.max ?? 0, 2)})`, multi && tr('النموذج', 'Form'), wr && tr('الموضوعي', 'Choice'), wr && tr('المقالي', 'Written'), tr('النسبة', 'Percent'), tr('التقدير', 'Grade')),
       ...sorted.map(({ result: r, score: s }): Cell[] => [
         r.student || null,
         nameOf(e, r) || tr('بلا اسم', 'No name'),
         { v: s.total, tone: 'strong', format: 'decimal' },
         ...opt<Cell>(multi, versionLetter(r.version, e.lang)),
-        { v: s.choice, format: 'decimal' },
+        ...opt<Cell>(wr, { v: s.choice, format: 'decimal' }),
         ...opt<Cell>(wr, { v: r.written, format: 'decimal', tone: r.written === null ? 'warn' : 'plain' }),
         { v: s.percent / 100, format: 'percent' },
         band(s.percent),
