@@ -21,6 +21,25 @@ export interface Page {
   image: RawImage;
 }
 
+/** Safari before 17 has no `from-image`, but its image elements do turn photos upright. */
+async function decode(f: File): Promise<RawImage> {
+  try {
+    const bmp = await createImageBitmap(f, { imageOrientation: 'from-image' });
+    const image = grab(bmp, bmp.width, bmp.height);
+    bmp.close();
+    return image;
+  } catch {
+    const img = new Image();
+    img.src = URL.createObjectURL(f);
+    try {
+      await img.decode();
+      return grab(img, img.naturalWidth, img.naturalHeight);
+    } finally {
+      URL.revokeObjectURL(img.src);
+    }
+  }
+}
+
 const isPdf = (f: File) => f.type === 'application/pdf' || /\.pdf$/i.test(f.name);
 
 /** Yields every image and every PDF page, one at a time to keep memory flat. */
@@ -30,13 +49,11 @@ export async function* pages(files: File[], onCount: (n: number) => void): Async
   for (const f of files) {
     try {
       if (!isPdf(f)) {
-        const bmp = await createImageBitmap(f, { imageOrientation: 'from-image' });
-        const image = grab(bmp, bmp.width, bmp.height);
-        bmp.close();
-        yield { label: f.name, image };
+        yield { label: f.name, image: await decode(f) };
         continue;
       }
-      const [pdf, { default: workerUrl }] = await Promise.all([import('pdfjs-dist'), import('pdfjs-dist/build/pdf.worker.min.mjs?url')]);
+      // The legacy build also runs on phones a few years old.
+      const [pdf, { default: workerUrl }] = await Promise.all([import('pdfjs-dist/legacy/build/pdf.mjs'), import('pdfjs-dist/legacy/build/pdf.worker.min.mjs?url')]);
       pdf.GlobalWorkerOptions.workerSrc = workerUrl;
       const task = pdf.getDocument({ data: new Uint8Array(await f.arrayBuffer()) });
       const doc = await task.promise;

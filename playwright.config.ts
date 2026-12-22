@@ -14,8 +14,8 @@ export default defineConfig({
   projects: [
     { name: 'desktop', use: { ...devices['Desktop Chrome'], launchOptions } },
     { name: 'phone', testMatch: /views|camera/, use: { ...devices['Pixel 7'], launchOptions } },
-    // Safari's engine has no fake camera and no PDF printer, so it runs the rest.
-    ...(process.env.CI ? [{ name: 'safari', testMatch: /views|journey/, grepInvert: /to Excel|no connection/, use: { ...devices['iPhone 15'] } }] : []),
+    // Safari's engine has no fake camera, so it runs the rest.
+    ...(process.env.CI ? [{ name: 'safari', testMatch: /views|journey/, grepInvert: /no connection/, use: { ...devices['iPhone 15'] } }] : []),
   ],
   webServer: { command: 'npx vite preview --port 4188 --strictPort', url: 'http://localhost:4188/', reuseExistingServer: false },
 });

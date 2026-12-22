@@ -5,9 +5,7 @@ import './styles/app.css';
 
 const root = document.getElementById('app')!;
 
-load()
-  .catch((e) => console.error('Storage is not available', e))
-  .finally(() => render(<App />, root));
+void load().then(() => render(<App />, root));
 
 if (import.meta.env.PROD && 'serviceWorker' in navigator)
   addEventListener('load', () => void navigator.serviceWorker.register('./sw.js').catch(() => {}));

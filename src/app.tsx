@@ -5,7 +5,7 @@ import { useBatch } from './lib/batch';
 import { DEMO_UID, ensureDemo } from './lib/demo';
 import { setLang, tr, useLang } from './lib/i18n';
 import { joinPair, resumePair } from './lib/pairing';
-import { getExam, resultsOf, useStore } from './lib/store';
+import { getExam, isUnsaved, resultsOf, useStore } from './lib/store';
 import { Button, Empty, Icon, Logo, Toasts, type IconName } from './ui/kit';
 import { Analysis } from './views/analysis';
 import { Exams } from './views/exams';
@@ -34,6 +34,7 @@ function useRoute() {
 export function App() {
   useLang();
   const route = useRoute();
+  const unsaved = useStore(isUnsaved);
   let view;
   switch (route[0]) {
     case undefined:
@@ -54,6 +55,11 @@ export function App() {
   return (
     <>
       <Header home={!route.length} />
+      {unsaved && route.length > 0 && (
+        <p class="unsaved" role="alert">
+          {tr('المتصفح لا يحفظ على هذا الجهاز: المساحة ممتلئة أو التصفح خاص. صدّر الدرجات إلى Excel قبل أن تغلق الصفحة.', 'This browser is not saving: storage is full or the window is private. Export the marks to Excel before you close the page.')}
+        </p>
+      )}
       {view}
       <Toasts />
     </>

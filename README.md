@@ -64,7 +64,21 @@ The live camera averages several frames before accepting a sheet. The printer an
 
 ### Accuracy
 
-Benchmark results are being generated and will be added here.
+Measured on 2,400 **simulated** photographs of random sheets, 72,265 answers in all. A virtual camera adds perspective, curled paper, shadows, blur and noise.
+
+| Condition | Sheets | Found in one frame | Answers | Read correctly | Sent to review | Read wrongly | Median time |
+|---|---|---|---|---|---|---|---|
+| Good light, held roughly level | 600 | 100% | 18,225 | 98.178% | 1.822% | 0 (0%) | 52 ms |
+| Classroom: tilt, shadow, curled paper | 600 | 100% | 17,780 | 98.183% | 1.817% | 0 (0%) | 49 ms |
+| Hard: steep tilt, dark shadow, strong curl, blur | 600 | 99% | 18,290 | 97.939% | 2.061% | 0 (0%) | 60 ms |
+| Ticks and crosses instead of filled circles | 600 | 100% | 17,970 | 96.433% | 3.561% | 1 (0.006%) | 49 ms |
+
+- About 2% of the answers are double-marked on purpose, and those should go to review. That is most of the "sent to review" column.
+- "Read wrongly" means a wrong answer that was accepted without asking. It happened once, on a sheet marked with crosses.
+- Only framings with all four corners in view are counted. The app asks for the corners when one is cut off.
+- The time is for one frame on a computer, not a phone.
+
+These numbers say the engine is sound. They do not replace trying one sheet from your own printer. Repeat them with `npm run bench`; the code is in [`tests/bench`](tests/bench).
 
 ### Privacy
 

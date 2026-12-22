@@ -12,7 +12,7 @@ async function printed(page: Page): Promise<Buffer[]> {
   await page.emulateMedia({ media: 'print' });
   await page.setViewportSize({ width: 794, height: 1123 });
   const shots: Buffer[] = [];
-  for (const p of await page.locator('#print .pp').all()) shots.push(await p.screenshot());
+  for (const p of await page.locator('#print .pp').all()) shots.push(await p.screenshot({ type: 'jpeg', quality: 95 }));
   await page.emulateMedia({ media: 'screen' });
   await page.setViewportSize({ width: 1280, height: 800 });
   await page.evaluate(() => dispatchEvent(new Event('afterprint')));
@@ -48,23 +48,40 @@ async function pen(page: Page, e: Exam, sheet: Buffer, fills: Fill[]): Promise<B
         g.arc(x * k, y * k, r * k * 0.92, 0, 7);
         g.fill();
       }
-      return c.toDataURL('image/png');
+      return c.toDataURL('image/jpeg', 0.92);
     },
-    { src: `data:image/png;base64,${sheet.toString('base64')}`, dots, r: l.bubbleR },
+    { src: `data:image/jpeg;base64,${sheet.toString('base64')}`, dots, r: l.bubbleR },
   );
   return Buffer.from(out.split(',')[1], 'base64');
 }
 
-/** What the school's scanner would produce: one PDF with a page per sheet. */
-async function asPdf(page: Page, sheets: Buffer[]): Promise<string> {
-  const p = await page.context().newPage();
-  await p.setContent(
-    `<style>@page{size:A4;margin:0}body{margin:0}img{display:block;width:210mm;height:296.8mm;break-after:page}</style>` +
-      sheets.map((b) => `<img src="data:image/png;base64,${b.toString('base64')}">`).join(''),
-  );
+/** What the school's scanner would produce: one PDF with a JPEG per page. */
+function asPdf(sheets: Buffer[]): string {
+  const objects: Buffer[] = [];
+  const add = (head: string, body?: Buffer) => objects.push(Buffer.concat([Buffer.from(head), ...(body ? [Buffer.from('\nstream\n'), body, Buffer.from('\nendstream')] : [])]));
+  add('<</Type/Catalog/Pages 2 0 R>>');
+  add(`<</Type/Pages/Count ${sheets.length}/Kids[${sheets.map((_, i) => `${3 + i * 3} 0 R`).join(' ')}]>>`);
+  sheets.forEach((jpg, i) => {
+    // The frame header holds the size of the picture.
+    const at = jpg.indexOf(Buffer.from([0xff, 0xc0]));
+    const [h, w] = [jpg.readUInt16BE(at + 5), jpg.readUInt16BE(at + 7)];
+    const id = 3 + i * 3;
+    add(`<</Type/Page/Parent 2 0 R/MediaBox[0 0 595 842]/Resources<</XObject<</I ${id + 2} 0 R>>>>/Contents ${id + 1} 0 R>>`);
+    const draw = Buffer.from('q 595 0 0 842 0 0 cm /I Do Q');
+    add(`<</Length ${draw.length}>>`, draw);
+    add(`<</Type/XObject/Subtype/Image/Width ${w}/Height ${h}/ColorSpace/DeviceRGB/BitsPerComponent 8/Filter/DCTDecode/Length ${jpg.length}>>`, jpg);
+  });
+  const parts = [Buffer.from('%PDF-1.4\n')];
+  let size = parts[0].length;
+  const table = objects.map((o, i) => {
+    const whole = Buffer.concat([Buffer.from(`${i + 1} 0 obj\n`), o, Buffer.from('\nendobj\n')]);
+    parts.push(whole);
+    size += whole.length;
+    return `${String(size - whole.length).padStart(10, '0')} 00000 n \n`;
+  });
+  parts.push(Buffer.from(`xref\n0 ${objects.length + 1}\n0000000000 65535 f \n${table.join('')}trailer\n<</Size ${objects.length + 1}/Root 1 0 R>>\nstartxref\n${size}\n%%EOF\n`));
   const file = tmp('class.pdf');
-  writeFileSync(file, await p.pdf({ preferCSSPageSize: true, printBackground: true }));
-  await p.close();
+  writeFileSync(file, Buffer.concat(parts));
   return file;
 }
 
@@ -87,7 +104,7 @@ test('a test from first click to Excel', async ({ page }) => {
   const mistakes = [[], [0], [3, 7], [1, 2, 3, 4], [], [9, 10, 11, 12, 13, 14]];
   const filled = [];
   for (const [i, s] of sheets.entries()) filled.push(await pen(page, e, s, [{ answers: picks(e, mistakes[i]) }]));
-  const pdf = await asPdf(page, filled);
+  const pdf = asPdf(filled);
 
   await page.getByRole('link', { name: 'Next: grade' }).click();
   await page.locator('.scan-main > input[type=file]').setInputFiles(pdf);
@@ -121,7 +138,7 @@ test('two half-page sheets on one A4', async ({ page }) => {
   // Each half lies on its side: its left edge is the top of the page.
   const upper = (x: number, y: number): [number, number] => [210 - y, x];
   const lower = (x: number, y: number): [number, number] => [210 - y, x + 148.5];
-  const file = tmp('half.png');
+  const file = tmp('half.jpg');
   writeFileSync(file, await pen(page, e, sheets[0], [{ answers: picks(e, [5]), at: upper }, { answers: picks(e, [1, 2, 3]), at: lower }]));
   await page.goto(`./#/exam/${e.uid}/scan`);
   await page.locator('.scan-main > input[type=file]').setInputFiles(file);
@@ -140,7 +157,7 @@ test('doubtful marks wait for the teacher', async ({ page }) => {
   const one = await pen(page, e, sheet, [{ answers: picks(e, []) }]);
   // A second bubble on question 1.
   const two = await pen(page, e, one, [{ answers: picks(e, []).map((o, q) => (q === 0 ? (o + 2) % 4 : -1)) }]);
-  const file = tmp('double.png');
+  const file = tmp('double.jpg');
   writeFileSync(file, two);
   await page.goto(`./#/exam/${e.uid}/scan`);
   await page.locator('.scan-main > input[type=file]').setInputFiles(file);
@@ -162,4 +179,45 @@ test('works with no connection after the first visit', async ({ page, context })
   await expect(page.getByRole('heading', { name: 'Motion quiz' })).toBeVisible();
   await page.getByRole('link', { name: /Motion quiz/ }).click();
   await expect(page.getByRole('heading', { name: '0 sheets' }).or(page.getByRole('heading', { name: '0 of 6' }))).toBeVisible();
+});
+
+test('a full disk costs the picture, not the mark', async ({ page }) => {
+  const e = sampleExam();
+  await page.addInitScript(() => {
+    const put = IDBObjectStore.prototype.put;
+    IDBObjectStore.prototype.put = function (...a: Parameters<typeof put>) {
+      if (this.name === 'images') throw new DOMException('Full', 'QuotaExceededError');
+      return put.apply(this, a);
+    };
+  });
+  await open(page, [e], `#/exam/${e.uid}/print`);
+  const [first, second] = await printed(page);
+  const files = [first, second].map((_, i) => tmp(`${i}.jpg`));
+  writeFileSync(files[0], await pen(page, e, first, [{ answers: picks(e, [5]) }]));
+  writeFileSync(files[1], await pen(page, e, second, [{ answers: picks(e, []) }]));
+  await page.goto(`./#/exam/${e.uid}/scan`);
+  await page.locator('.scan-main > input[type=file]').setInputFiles(files);
+  await expect(page.getByText('Graded 2 sheets')).toBeVisible();
+  await expect(page.getByRole('alert')).toContainText('not saving');
+  await page.goto(`./#/exam/${e.uid}/results`);
+  await page.reload();
+  await expect(page.getByRole('row', { name: NAMES[0] })).toContainText('19/20');
+  await expect(page.getByRole('row', { name: NAMES[1] })).toContainText('20/20');
+});
+
+test('still grades when the browser refuses to store anything', async ({ page }) => {
+  await page.addInitScript(() => {
+    IDBFactory.prototype.open = () => {
+      throw new DOMException('Blocked', 'SecurityError');
+    };
+  });
+  const e = sampleExam();
+  await open(page, [e], `#/exam/${e.uid}/print`);
+  await expect(page.getByRole('alert')).toContainText('not saving');
+  const [sheet] = await printed(page);
+  const file = tmp('one.jpg');
+  writeFileSync(file, await pen(page, e, sheet, [{ answers: picks(e, [5]) }]));
+  await page.goto(`./#/exam/${e.uid}/scan`);
+  await page.locator('.scan-main > input[type=file]').setInputFiles(file);
+  await expect(page.getByRole('button', { name: NAMES[0] })).toContainText('19/20');
 });

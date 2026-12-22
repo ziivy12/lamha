@@ -7,7 +7,6 @@ import type { Exam, Result } from '../core/model';
  */
 
 export interface Images {
-  id: string;
   sheet?: Blob;
   name?: Blob;
 }
@@ -36,14 +35,31 @@ const open = () =>
     r.onerror = () => no(r.error);
   }));
 
-async function write(stores: string[], work: (tx: IDBTransaction) => void) {
+async function commit(stores: string[], work: (tx: IDBTransaction) => void) {
   const db = await open();
   await new Promise<void>((ok, no) => {
     const tx = db.transaction(stores, 'readwrite');
     tx.oncomplete = () => ok();
-    tx.onerror = tx.onabort = () => no(tx.error);
+    tx.onerror = tx.onabort = () => no(tx.error ?? new Error('The browser refused to save'));
     work(tx);
   });
+}
+
+let unsaved = false;
+/** The disk is full or blocked: what is on screen will not survive a reload. */
+export const isUnsaved = () => unsaved;
+
+/** Saves, or warns the teacher and carries on with the copy in memory. */
+async function write(stores: string[], work: (tx: IDBTransaction) => void) {
+  const was = unsaved;
+  try {
+    await commit(stores, work);
+    unsaved = false;
+  } catch (e) {
+    console.warn('Could not save', e);
+    unsaved = true;
+  }
+  if (was !== unsaved) notify();
 }
 
 const notify = () => listeners.forEach((f) => f());
@@ -53,13 +69,22 @@ const announce = () => {
 };
 
 export async function load() {
+  try {
+    await read();
+  } catch (e) {
+    console.warn('Storage is not available', e);
+    unsaved = true;
+  }
+  notify();
+}
+
+async function read() {
   const tx = (await open()).transaction(['exams', 'results']);
   const [es, rs] = await Promise.all([wrap(tx.objectStore('exams').getAll()), wrap(tx.objectStore('results').getAll())]);
   exams.clear();
   results.clear();
   for (const e of es as Exam[]) exams.set(e.uid, e);
   for (const r of rs as Result[]) bucket(r.exam).set(r.id, r);
-  notify();
 }
 if (channel) channel.onmessage = () => void load();
 
@@ -82,13 +107,14 @@ export async function saveExam(e: Exam, touch = true) {
   announce();
 }
 
-export async function saveResult(r: Result, images?: Omit<Images, 'id'>) {
+export async function saveResult(r: Result, images?: Images) {
   bucket(r.exam).set(r.id, r);
   notify();
-  await write(['results', 'images'], (tx) => {
-    tx.objectStore('results').put(r);
-    if (images) tx.objectStore('images').put({ ...images, id: r.id });
-  });
+  // Safari cannot store a Blob in a private window, so pictures go in as bytes.
+  const picture = images && { id: r.id, sheet: await images.sheet?.arrayBuffer(), name: await images.name?.arrayBuffer() };
+  // The mark goes in first: it must not be lost because its picture did not fit.
+  await write(['results'], (tx) => tx.objectStore('results').put(r));
+  if (picture && !unsaved) await write(['images'], (tx) => tx.objectStore('images').put(picture));
   announce();
 }
 
@@ -117,8 +143,15 @@ export async function removeExam(uid: string) {
   announce();
 }
 
+const jpeg = (bytes?: ArrayBuffer) => bytes && new Blob([bytes], { type: 'image/jpeg' });
+
 export async function imagesOf(id: string): Promise<Images | undefined> {
-  return wrap((await open()).transaction('images').objectStore('images').get(id));
+  try {
+    const i = await wrap((await open()).transaction('images').objectStore('images').get(id));
+    return i && { sheet: jpeg(i.sheet), name: jpeg(i.name) };
+  } catch {
+    return undefined;
+  }
 }
 
 /* ---------- backup ---------- */
@@ -151,11 +184,13 @@ export async function restore(data: unknown): Promise<number> {
   const es = b.exams.filter(isExam).filter((e) => (exams.get(e.uid)?.updatedAt ?? 0) <= e.updatedAt);
   const known = new Set([...exams.keys(), ...es.map((e) => e.uid)]);
   const rs = b.results.filter(isResult).filter((r) => known.has(r.exam) && (results.get(r.exam)?.get(r.id)?.at ?? 0) <= r.at);
+  for (const e of es) exams.set(e.uid, e);
+  for (const r of rs) bucket(r.exam).set(r.id, r);
+  notify();
   await write(['exams', 'results'], (tx) => {
     es.forEach((e) => tx.objectStore('exams').put(e));
     rs.forEach((r) => tx.objectStore('results').put(r));
   });
-  await load();
   channel?.postMessage('changed');
   return es.length;
 }
