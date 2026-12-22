@@ -1,0 +1,37 @@
+<!doctype html>
+<html lang="ar" dir="rtl">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+    <title>لمحة: صحّح أوراق طلابك بكاميرا الجوال</title>
+    <meta name="description" content="اطبع ورقة إجابة، يظلّلها الطالب، ثم وجّه كاميرا جوالك: الدرجة وتحليل الأسئلة في لحظات. مجاني، ويعمل بلا إنترنت، وأوراق الطلاب لا تغادر جهازك." />
+    <meta property="og:type" content="website" />
+    <meta property="og:title" content="لمحة: صحّح أوراق طلابك بكاميرا الجوال" />
+    <meta property="og:description" content="اطبع، صوّر، وخذ الدرجة وتحليل الأسئلة. مجاني ويعمل بلا إنترنت." />
+    <meta property="og:url" content="https://ziivy12.github.io/lamha/" />
+    <meta property="og:image" content="https://ziivy12.github.io/lamha/og.png" />
+    <meta name="twitter:card" content="summary_large_image" />
+    <meta name="theme-color" content="#f3f4fa" media="(prefers-color-scheme: light)" />
+    <meta name="theme-color" content="#0f1119" media="(prefers-color-scheme: dark)" />
+    <meta name="apple-mobile-web-app-capable" content="yes" />
+    <meta name="apple-mobile-web-app-title" content="لمحة" />
+    <link rel="icon" href="./icons/icon.svg" type="image/svg+xml" />
+    <link rel="apple-touch-icon" href="./icons/apple-touch-icon.png" />
+    <link rel="manifest" href="./manifest.webmanifest" />
+    <link rel="preload" href="./fonts/thmanyahsans-Medium.woff2" as="font" type="font/woff2" crossorigin />
+    <link rel="preload" href="./fonts/thmanyahsans-Black.woff2" as="font" type="font/woff2" crossorigin />
+    <script>
+      // Before first paint, so a chosen theme never flashes.
+      try {
+        var t = localStorage.getItem('lamha:theme');
+        if (t) document.documentElement.dataset.theme = t;
+      } catch (e) {}
+    </script>
+  </head>
+  <body>
+    <div id="app"></div>
+    <div id="print" aria-hidden="true"></div>
+    <noscript>تحتاج «لمحة» إلى تفعيل جافاسكربت. Lamha needs JavaScript.</noscript>
+    <script type="module" src="/src/main.tsx"></script>
+  </body>
+</html>

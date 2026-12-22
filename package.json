@@ -1,0 +1,32 @@
+{
+  "name": "lamha",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "description": "Grade paper answer sheets with a phone camera. Runs entirely in the browser.",
+  "license": "MIT",
+  "scripts": {
+    "dev": "vite",
+    "build": "node scripts/icons.mjs && tsc --noEmit && vite build",
+    "preview": "vite preview",
+    "icons": "node scripts/icons.mjs",
+    "typecheck": "tsc --noEmit",
+    "test": "vitest run",
+    "bench": "vitest run --config vitest.bench.config.ts",
+    "e2e": "playwright test --trace off"
+  },
+  "dependencies": {
+    "fflate": "^0.8.4",
+    "pdfjs-dist": "^6.5.438",
+    "preact": "^11.3.0",
+    "qrcode-generator": "^2.0.4"
+  },
+  "devDependencies": {
+    "@iconify-json/solar": "^1.2.18",
+    "@playwright/test": "^1.66.1",
+    "@types/node": "^26.6.12",
+    "typescript": "^7.1.2",
+    "vite": "^8.4.5",
+    "vitest": "^5.1.2"
+  }
+}

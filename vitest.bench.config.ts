@@ -1,0 +1,3 @@
+import { defineConfig } from 'vitest/config';
+
+export default defineConfig({ test: { include: ['tests/bench/*.bench.ts'], disableConsoleIntercept: true } });

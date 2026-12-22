@@ -1,0 +1,20 @@
+{
+  "name": "لمحة: تصحيح الأوراق بالكاميرا",
+  "short_name": "لمحة",
+  "description": "اطبع ورقة إجابة، يظلّلها الطالب، ثم وجّه الكاميرا وخذ الدرجة.",
+  "id": "./",
+  "start_url": "./#/exams",
+  "scope": "./",
+  "display": "standalone",
+  "lang": "ar",
+  "dir": "rtl",
+  "background_color": "#f3f4fa",
+  "theme_color": "#f3f4fa",
+  "categories": ["education", "productivity"],
+  "icons": [
+    { "src": "icons/icon.svg", "type": "image/svg+xml", "sizes": "any" },
+    { "src": "icons/icon-192.png", "type": "image/png", "sizes": "192x192" },
+    { "src": "icons/icon-512.png", "type": "image/png", "sizes": "512x512" },
+    { "src": "icons/maskable-512.png", "type": "image/png", "sizes": "512x512", "purpose": "maskable" }
+  ]
+}
